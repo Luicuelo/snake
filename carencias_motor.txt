@@ -1,0 +1,151 @@
+CARENCIAS Y PROBLEMAS DETECTADOS EN EL MOTOR (plantilla de juego retro)
+=======================================================================
+Lista viva: se añade un punto cada vez que el motor obliga a hacer algo
+por rodeos o no cubre un caso que el snake necesita. Cada punto lleva el
+problema, el caso concreto que lo destapó, el apaño con el que se vive
+hoy y lo que se le pediría al motor.
+
+1. Sin soporte para vistas dibujadas a mano (direcciones que no son
+   rotaciones de un mismo dibujo)
+   ------------------------------------------------------------------
+   Problema: SpriteBuilder.spriteOf() genera todas las direcciones
+   girando un único dibujo que mira al norte (16, 8, 4 o 1 direcciones).
+   No hay ninguna vía para dar un dibujo distinto por dirección: el
+   motor supone que orientarse es rotar.
+   Caso: la oruga no es una rotación de sí misma. De espaldas no se le
+   ven ojos, de frente se le ven dos, de perfil uno y con las antenas
+   juntas; el cuerpo enseña la cola (la V) detrás, la panza delante y el
+   costado liso de lado. Cada vista hay que dibujarla aparte.
+   Apaño actual: función nueva spriteOfViews() en SpriteBuilder, que
+   monta los 4 dibujos sin girar nada y reparte los 16 valores de
+   Direction entre esas 4 vistas usando setFirstBitmapForDirection(),
+   que eso sí existía ya en Sprite.
+   Pediría el motor: un spriteOf que acepte un dibujo por dirección (o
+   un flag "vistas propias") en vez de asumir rotación.
+   ESTADO: pendiente de comentar entre los dos.
+
+2. El desplazamiento de las piezas rota con el rumbo: falta un offset
+   fijo en pantalla
+   ------------------------------------------------------------------
+   Problema: addPiece(nombre, sprite, x, y, ...) interpreta (x, y) en el
+   marco LOCAL de la entidad ("celdas desde el ancla con la entidad
+   mirando al norte"), y el constructor de Piece precalcula las 16
+   posiciones girando ese vector con el rumbo. Está pensado para piezas
+   que siguen la orientación del bicho, como la llama detrás del barco.
+   No hay forma de decir "este offset es en pantalla y no se toca".
+   Caso: las patas de la oruga tienen que quedar DEBAJO de la cabeza en
+   pantalla mires al norte, al este, al sur o al oeste, porque cada
+   vista ya lleva su propio dibujo de patas en su sitio (las de perfil
+   más juntas y mirando al frente). Con un offset rotatorio ningún
+   (x, y) sirve para las cuatro direcciones a la vez:
+     - mirando al norte, (0, 7) pone las patas 7 celdas por debajo: bien;
+     - mirando al este, ese mismo (0, 7) se rota a (-7, 0): las patas
+       salen DETRÁS de la cabeza, justo en el hueco donde irá el cuerpo;
+     - mirando al sur, se rota a (0, -7): las patas salen ENCIMA.
+   El único offset invariante al girar es (0, 0). Con (0, 0) los dos
+   sprites se sellan centrados en la misma celda, así que para que no se
+   pisen hay que repartirse el lienzo: la parte de arriba dibujada en las
+   filas de arriba con filas vacías debajo, y las patas en las filas de
+   abajo con filas vacías encima. Por eso todos los dibujos de Drawings
+   llevan su lienzo completo de 13 filas con filas de espacios.
+   Apaño actual: lienzo 13x13 complementario entre cabeza y patas y las
+   dos piezas en (0, 0).
+   Pediría el motor: poder marcar un offset como fijo en pantalla (que
+   no rote con el rumbo), p. ej. un parámetro más en addPiece o un
+   addPieceFijo(...), para piezas que son atrezo en una posición
+   constante respecto a la pantalla (debajo, encima, al lado).
+
+3. Reflejar (rotar 180 grados sobre un eje del plano) no existe en el
+   canal de sprites: rotate() solo gira en el plano
+   ------------------------------------------------------------------
+   Problema: un reflejo EW es una rotación de 180 grados, pero sobre un
+   eje que está EN el plano del dibujo (el vertical, para intercambiar
+   este y oeste). SpriteBuilder.rotate(drawing, cells, degrees) solo
+   gira sobre el eje perpendicular al plano (grados en el plano), y ahí
+   180 grados es simetría puntual: reflejo EW y NS a la vez, el dibujo
+   sale boca abajo. Images sí tiene mirrorHorizontally y
+   mirrorVertically, pero sobre Image de JavaFX: el canal que sella
+   Simulation.paintImages, no el de sprites (ASCII de Drawings ->
+   bitmaps de intensidades -> CellGrid.stamp). Los dos canales de
+   dibujo del motor no comparten transformaciones.
+   Caso: la vista oeste de la oruga es el perfil este reflejado EW; con
+   rotate(180) las antenas acabarían debajo y las patas encima.
+   Apaño actual: mirrored() en SpriteBuilder, seis líneas que invierten
+   cada fila del dibujo de texto (StringBuilder.reverse), antes de pasar
+   por cellsOf.
+   Alternativa sin código: dibujar el oeste a mano en Drawings como ASCII
+   propio, a costa de duplicar el arte y de que pueda desincronizarse.
+   Pediría el motor: las transformaciones (reflejo, giro) compartidas
+   entre ambos canales, o al menos un reflejo de dibujos/celdas en
+   SpriteBuilder junto al rotate que ya tiene.
+
+4. El teclado solo ofrecía teclas mantenidas: no había "última pulsada"
+   ------------------------------------------------------------------
+   Problema: Keyboard solo exponía isDown (qué teclas están mantenidas);
+   no había forma de saber cuál se pulsó por última vez, que es lo que
+   un snake necesita (cada pulsación es una orden de giro, no un estado
+   continuo). Además el shell reenvía el evento de pulsación repetido
+   mientras la tecla está mantenida (auto-repetición del toolkit), así
+   que cualquier registro de "la última" se sobreescribe solo si no se
+   filtran las repeticiones.
+   Caso: con DERECHA mantenida y un toque de ARRIBA, la auto-repetición
+   de DERECHA volvería a ser "la última pulsada" y borraría el arriba
+   antes de llegar al centro de la celda.
+   Apaño actual: Keyboard.press guarda last solo cuando la tecla no
+   estaba ya mantenida (pressed.add devuelve false en las repeticiones),
+   y lo ofrece con lastPressed(); Simulation lo traduce a Direction y se
+   lo pasa a Head.steer, que lo guarda en next.
+   Pediría el motor: que Keyboard registre el orden o la última
+   pulsación, y que el shell no reenvíe auto-repetición como pulsaciones
+   nuevas (o que lo documente).
+
+5. No se puede preguntar si un sitio está libre
+   ------------------------------------------------------------------
+   Problema: Entity solo ofrece las colisiones como reglas (onCollision,
+   onNear), que se comprueban al final de step(). Las consultas directas,
+   touches() e isNear(), son privadas, y no hay ninguna para "si pusiera
+   esta entidad aquí, ¿tocaría a alguien?".
+   Caso: la manzana tiene que reaparecer donde no esté la oruga.
+   Apaño actual: isOnSnake() e isOver() en Simulation, que comparan a mano
+   la distancia entre anclas con el lado de la casilla.
+   Pediría el motor: una consulta pública, p. ej.
+   entidad.wouldTouch(columna, fila, otras).
+
+6. No hay movimiento por casillas de un tablero
+   ------------------------------------------------------------------
+   Problema: el motor mueve cada entidad en celdas del mundo y con rumbo
+   libre. No conoce un tablero de casillas más grandes: ni sus centros, ni
+   girar solo en ellos, ni pararse en el último antes de la pared (el
+   motor para a la entidad por su margen, que no cae en un centro).
+   Caso: la oruga va de centro a centro en casillas de 13 celdas. Le
+   pasaría igual a un comecocos o a un sokoban.
+   Apaño actual: isCentered(), isAtWall(), lastCenter() y
+   el giro pendiente (next) en Head, y leaveCentre() en Simulation para
+   que todas las partes salgan y se paren a la vez.
+   Pediría el motor: un tablero (lado de casilla, centros, si hay casilla
+   delante) y un modo de moverse de casilla en casilla.
+
+7. La colisión es siempre por celdas pintadas: no hay zona de choque
+   ------------------------------------------------------------------
+   Problema: onCollision salta en cuanto dos dibujos comparten una sola
+   celda. setSolid quita una pieza entera, pero no se puede dar a la
+   entidad una zona de choque más pequeña que su dibujo. Además el dibujo
+   va una celda por delante del ancla (lead), y eso también cuenta.
+   Caso: la cabeza toca siempre el primer segmento al girar, y roza con
+   las antenas las patas del que pasa por encima. Nada de eso es morder.
+   Apaño actual: Head.bites(), que en el lambda de la colisión descarta
+   los roces mirando si la cabeza está a media casilla o menos.
+   Pediría el motor: una zona de choque por entidad o por pieza (un radio
+   o un rectángulo), aparte del dibujo.
+
+8. No hay textos, marcador ni fin de partida
+   ------------------------------------------------------------------
+   Problema: casi todo juego clásico tiene puntos, vidas y GAME OVER, y
+   la plantilla no trae nada de eso, ni letras ni números.
+   Caso: ha habido que copiar de invaders los dibujos DIGITS, GAME_OVER y
+   EXPLOSION, los métodos digits(), growing(), gameOver() y explosion() de
+   SpriteBuilder, la entidad GameOver y la clase Scoreboard.
+   Apaño actual: copiados casi tal cual.
+   Pediría el motor: un alfabeto completo y un sprite de texto
+   (SpriteBuilder.text("GAME OVER", color, tamaños)), y Scoreboard y
+   GameOver ya en la plantilla.

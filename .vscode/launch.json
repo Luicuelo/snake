@@ -6,14 +6,8 @@
             "name": "Game",
             "request": "launch",
             "mainClass": "game.Game",
-            "vmArgs": "--module-path \"C:\\Program Files\\Java\\javafx-sdk-21.0.8\\lib\" --add-modules javafx.controls,javafx.graphics,javafx.media"
-        },
-        {
-            "type": "java",
-            "name": "Current File",
-            "request": "launch",
-            "mainClass": "${file}",
-            "vmArgs": "--module-path \"C:\\Program Files\\Java\\javafx-sdk-21.0.8\\lib\" --add-modules javafx.controls,javafx.graphics,javafx.media"
+            "projectName": "snake_66eae922",
+            "vmArgs": "--module-path /opt/java/javafx-sdk/lib --add-modules javafx.controls,javafx.graphics"
         }
     ]
 }

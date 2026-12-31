@@ -17,56 +17,125 @@ final class SpriteBuilder {
     private static final int SOLID = 255;
     /** Points per side of a cell on the canvas where drawings are turned: 4 by 4 in each cell. */
     private static final int SAMPLES = 4;
+    /** Directions the snake stores: the four the game moves in, north, east, south and west. */
+    private static final int DIRECTIONS = 4;
 
     /**
-     * The hull of the ship: one white frame, turned to every direction.
+     * The head of the caterpillar: four views drawn apart, not turned from one another: from
+     * behind (north, no eyes), east (profile, one eye), from the front (south, two eyes) and west
+     * (the other profile). Seen from behind or from the front the two antennae are apart; in
+     * profile they are close together. The legs are a sprite of their own, shared with the body.
      *
      * @param scale cells of a bitmap per cell of the drawing
      */
-    static Sprite hull(int scale) {
-        return spriteOf(
-                new int[][][] {cellsOf(Drawings.HULL)},
-                new Palette[] {Palette.WHITE},
-                16,
-                scale);
+    static Sprite snakeHead(int scale) {
+        String[][][] views = {
+                { Drawings.HEAD_BACK },
+                { Drawings.HEAD_SIDE },
+                { Drawings.HEAD_FRONT },
+                { mirrored(Drawings.HEAD_SIDE) }
+        };
+        return spriteOfViews(views, new Palette[] {Palette.LIME}, scale);
     }
 
     /**
-     * The flame of the thruster: two frames, the red fire and its yellow hot core, turned to
-     * every direction.
+     * A segment of the body: four views, like the head. From behind (north) the tail shows as the
+     * bright V on its back, from the front (south) the belly shows, and the sides (east and west)
+     * are plain.
      *
      * @param scale cells of a bitmap per cell of the drawing
      */
-    static Sprite flame(int scale) {
-        return spriteOf(
-                new int[][][] {cellsOf(Drawings.FLAME), cellsOf(Drawings.FLAME_CORE)},
-                new Palette[] {Palette.RED, Palette.YELLOW},
-                16,
-                scale);
+    static Sprite snakeBody(int scale) {
+        String[][][] views = {
+                { Drawings.BODY_BACK },
+                { Drawings.BODY_SIDE },
+                { Drawings.BODY_FRONT },
+                { mirrored(Drawings.BODY_SIDE) }
+        };
+        return spriteOfViews(views, new Palette[] {Palette.LIME}, scale);
     }
 
     /**
-     * The bullet of the ship: one white frame, turned to every direction.
+     * The legs of the caterpillar walking: three frames (both on the ground, right raised, left
+     * raised) in the four views, drawn at the bottom of the whole sprite so that, stamped in the
+     * same cell as the head or a segment, they land right under it without any offset. The west
+     * view mirrors the east profile; in the two frames with a raised leg the mirror borrows the
+     * other frame, so that the raised leg stays on the right of the screen.
      *
      * @param scale cells of a bitmap per cell of the drawing
      */
-    static Sprite bullet(int scale) {
-        return spriteOf(
-                new int[][][] {cellsOf(Drawings.BULLET)},
-                new Palette[] {Palette.WHITE},
-                16,
-                scale);
+    static Sprite snakeLegs(int scale) {
+        String[][][] views = {
+                { Drawings.LEGS[0], Drawings.LEGS[1], Drawings.LEGS[2] },
+                { Drawings.LEGS_SIDE[0], Drawings.LEGS_SIDE[1], Drawings.LEGS_SIDE[2] },
+                { Drawings.LEGS[0], Drawings.LEGS[1], Drawings.LEGS[2] },
+                { mirrored(Drawings.LEGS_SIDE[0]), mirrored(Drawings.LEGS_SIDE[2]),
+                        mirrored(Drawings.LEGS_SIDE[1]) }
+        };
+        return spriteOfViews(views, new Palette[] {Palette.LIME, Palette.LIME, Palette.LIME}, scale);
     }
 
     /**
-     * A target: two frames of the same colour, the same whichever way it faces.
+     * The legs at rest: the frame with both on the ground, still, in the four views.
      *
      * @param scale cells of a bitmap per cell of the drawing
      */
-    static Sprite target(int scale) {
+    static Sprite snakeLegsStill(int scale) {
+        String[][][] views = {
+                { Drawings.LEGS[0] },
+                { Drawings.LEGS_SIDE[0] },
+                { Drawings.LEGS[0] },
+                { mirrored(Drawings.LEGS_SIDE[0]) }
+        };
+        return spriteOfViews(views, new Palette[] {Palette.LIME}, scale);
+    }
+
+    /** The drawing turned left to right. */
+    private static String[] mirrored(String[] rows) {
+        String[] turned = new String[rows.length];
+        for (int y = 0; y < rows.length; y++) {
+            turned[y] = new StringBuilder(rows[y]).reverse().toString();
+        }
+        return turned;
+    }
+
+    /**
+     * A sprite whose {@value #DIRECTIONS} directions are drawn apart, one drawing each, instead of
+     * being turned from a single one: north, east, south and west are not rotations of one another.
+     * Only those four groups of frames are stored; the other values of {@link Direction} point to
+     * the nearest stored one, the same rule {@link #spriteOf} follows with four directions.
+     *
+     * @param views  drawings in the very order the sprite stores its bitmaps: one group per
+     *               direction, views[0 north, 1 east, 2 south, 3 west], and inside it one drawing
+     *               per frame, in order
+     * @param colors colour of each frame
+     * @param scale  cells of a bitmap per cell of the drawing
+     */
+    private static Sprite spriteOfViews(String[][][] views, Palette[] colors, int scale) {
+        int frames = views[0].length;
+        int[][][] bitmaps = new int[DIRECTIONS * frames][][];
+        for (int d = 0; d < DIRECTIONS; d++) {
+            for (int f = 0; f < frames; f++) {
+                bitmaps[d * frames + f] = magnify(cellsOf(views[d][f]), scale);
+            }
+        }
+        Sprite sprite = new Sprite(bitmaps, colors);
+        Direction[] all = Direction.values();
+        for (int i = 0; i < all.length; i++) {
+            sprite.setFirstBitmapForDirection(all[i], i * DIRECTIONS / all.length * frames);
+        }
+        return sprite;
+    }
+
+    /**
+     * The food: an apple, one red frame, the same whichever way it faces.
+     *
+     * @param scale cells of a bitmap per cell of the drawing
+     */
+    static Sprite apple(int scale) {
         return spriteOf(
-                new int[][][] {cellsOf(Drawings.TARGET[0]), cellsOf(Drawings.TARGET[1])},
-                new Palette[] {Palette.LIME, Palette.LIME},
+                new int[][][] {cellsOf(Drawings.APPLE)},
+                new Palette[] {Palette.RED},
                 1,
                 scale);
     }
@@ -88,6 +157,41 @@ final class SpriteBuilder {
         return spriteOf(frames, colors, 1, scale);
     }
 
+    /** The words of the end, in red; see {@link #growing}. */
+    static Sprite gameOver(int... sizes) {
+        return growing(Drawings.GAME_OVER, Palette.RED, sizes);
+    }
+
+    /**
+     * Words with one frame for each size, so that they can grow.
+     *
+     * @param sizes cells of the bitmap per cell of the drawing, in each frame
+     */
+    private static Sprite growing(String[] words, Palette color, int... sizes) {
+        int[][][] frames = new int[sizes.length][][];
+        Palette[] colors = new Palette[sizes.length];
+        for (int i = 0; i < sizes.length; i++) {
+            frames[i] = magnify(cellsOf(words), sizes[i]);
+            colors[i] = color;
+        }
+        return spriteOf(frames, colors, 1, 1);
+    }
+
+    /**
+     * The ten digits, in white. Here the frames are not an animation: the frame is the digit.
+     *
+     * @param scale cells of a bitmap per cell of the drawing
+     */
+    static Sprite digits(int scale) {
+        int[][][] frames = new int[Drawings.DIGITS.length][][];
+        Palette[] colors = new Palette[frames.length];
+        for (int digit = 0; digit < frames.length; digit++) {
+            frames[digit] = cellsOf(Drawings.DIGITS[digit]);
+            colors[digit] = Palette.WHITE;
+        }
+        return spriteOf(frames, colors, 1, scale);
+    }
+
     /**
      * A sprite with every frame of its animation turned to a number of directions. The bitmaps
      * of a direction are stored together, one per frame and in order. A direction without
@@ -99,7 +203,7 @@ final class SpriteBuilder {
      * @param directionCount directions with bitmaps of their own: 16, 8, 4 (N, E, S, W) or 1 (none)
      * @param scale          cells of a bitmap per cell of the drawing
      */
-    private static Sprite spriteOf(int[][][] frames, Palette[] colors, int directionCount, int scale) {
+    static Sprite spriteOf(int[][][] frames, Palette[] colors, int directionCount, int scale) {
         if (directionCount != 16 && directionCount != 8 && directionCount != 4 && directionCount != 1) {
             throw new IllegalArgumentException("A sprite has 16, 8, 4 or 1 directions, not " + directionCount);
         }

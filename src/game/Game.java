@@ -8,7 +8,6 @@ import javafx.application.Application;
 import javafx.scene.Scene;
 import javafx.scene.canvas.Canvas;
 import javafx.scene.control.Button;
-import javafx.scene.control.CheckBox;
 import javafx.scene.control.Label;
 import javafx.scene.input.KeyCode;
 import javafx.scene.input.KeyCombination;
@@ -39,14 +38,10 @@ public class Game extends Application {
     private Sound sound;
     private Keyboard keyboard;
     private Mouse mouse;
-    /** In keyboard mode, where the keys want the ship to look, and the first tick when they can turn it again. */
-    private Direction keyboardAim;
-    private long nextTurnTick;
     private AnimationTimer animationTimer;
     private Button startButton;
     private Button pauseButton;
     private Button iterationButton;
-    private CheckBox keyboardSwitch;
     private Label iterationLabel;
     private long iterations;
     private boolean running;
@@ -97,22 +92,19 @@ public class Game extends Application {
         pauseButton = new Button("Pause");
         iterationButton = new Button("Iteration");
         Button resetButton = new Button("Reset");
-        keyboardSwitch = new CheckBox("Keyboard");    // game.css makes it look like a sliding switch
         iterationLabel = new Label();
         startButton.setOnAction(event -> startAnimation());
         pauseButton.setOnAction(event -> pauseAnimation());
         iterationButton.setOnAction(event -> advance());
         resetButton.setOnAction(event -> resetWorld());
-        keyboardSwitch.setOnAction(event -> keyboardAim = simulation.shipDirection());    // it goes on as it is
         // Arrow keys are game keys: a focused button would swallow UP for focus
         // traversal before the scene handler ever sees it.
         for (Button button : new Button[] {startButton, pauseButton, iterationButton, resetButton}) {
             button.setFocusTraversable(false);
         }
-        keyboardSwitch.setFocusTraversable(false);    // nor SPACE, which would flip the switch
 
         HBox toolbar = new HBox(startButton, pauseButton, iterationButton, resetButton,
-                keyboardSwitch, iterationLabel);
+                iterationLabel);
         toolbar.getStyleClass().add("toolbar");
         BorderPane root = new BorderPane();
         root.setCenter(canvas);
@@ -193,8 +185,10 @@ public class Game extends Application {
         return switch (code) {
             case W -> Keyboard.Key.W;
             case A -> Keyboard.Key.A;
+            case S -> Keyboard.Key.S;
             case D -> Keyboard.Key.D;
             case UP -> Keyboard.Key.UP;
+            case DOWN -> Keyboard.Key.DOWN;
             case LEFT -> Keyboard.Key.LEFT;
             case RIGHT -> Keyboard.Key.RIGHT;
             case SPACE -> Keyboard.Key.SPACE;
@@ -237,26 +231,8 @@ public class Game extends Application {
 
     /** One simulation tick, and its count. */
     private void tick() {
-        if (keyboardSwitch.isSelected()) {
-            moveMouseWithKeys();
-        }
         simulation.step(iterations);
         iterations++;
-    }
-
-    /**
-     * The keyboard mode: D or RIGHT, and A or LEFT, move the mouse round the ship, one direction every five
-     * ticks while held. The rules only see a mouse, always far ahead of where the ship has to look.
-     */
-    private void moveMouseWithKeys() {
-        boolean right = keyboard.isDown(Keyboard.Key.D) || keyboard.isDown(Keyboard.Key.RIGHT);
-        boolean left = keyboard.isDown(Keyboard.Key.A) || keyboard.isDown(Keyboard.Key.LEFT);
-        if ((right || left) && iterations >= nextTurnTick) {
-            keyboardAim = right ? keyboardAim.rotate() : keyboardAim.antiRotate();
-            nextTurnTick = iterations + 5;
-        }
-        int[] cell = simulation.farCell(keyboardAim);
-        mouse.moveTo(cell[0], cell[1]);
     }
 
     /** One picture of the current state of the world, and its iteration. */
@@ -285,8 +261,6 @@ public class Game extends Application {
         mouse.clear();
         cells = new CellGrid(rows, columns, CellGrid.Wrap.NONE);    // four walls; EW or ALL join its edges
         simulation = new Simulation(cells, sound, keyboard, mouse);
-        keyboardAim = simulation.shipDirection();
-        nextTurnTick = 0;
         paint();
     }
 

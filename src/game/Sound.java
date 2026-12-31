@@ -108,6 +108,8 @@ interface Sound {
         static final Instrument ENGINE = new Instrument(Wave.NOISE, 2, 0, 7, 6);
         /** Steps of a march: a short, deep blow. */
         static final Instrument MARCH = new Instrument(Wave.PULSE, 0, 0, 8, 4);
+        /** Steps of an ant: a tiny tap, soft and dry. */
+        static final Instrument ANT_STEP = new Instrument(Wave.TRIANGLE, 0, 0, 6, 3);
         /** Explosion: a blow that dies away slowly. */
         static final Instrument EXPLOSION = new Instrument(Wave.NOISE, 0, 9, 0, 9);
         /** Bubble that bursts backwards: it swells and is cut off at its loudest. */

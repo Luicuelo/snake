@@ -9,13 +9,20 @@ import java.util.Set;
  */
 final class Keyboard {
     /** The keys the game knows. */
-    enum Key { W, A, D, UP, LEFT, RIGHT, SPACE }
+    enum Key { W, A, S, D, UP, DOWN, LEFT, RIGHT, SPACE }
 
     private final Set<Key> pressed = EnumSet.noneOf(Key.class);
+    /** The key pressed last: the one the rules obey until another is pressed. */
+    private Key last;
 
-    /** A key has just been pressed. */
+    /**
+     * A key has just been pressed. The shell repeats the event while the key is held down; only
+     * the first one counts, so that holding a key never overwrites the one pressed after it.
+     */
     void press(Key key) {
-        pressed.add(key);
+        if (pressed.add(key)) {
+            last = key;
+        }
     }
 
     /** A key has just been released. */
@@ -28,8 +35,14 @@ final class Keyboard {
         return pressed.contains(key);
     }
 
+    /** The key pressed last, or {@code null} before the first press. */
+    Key lastPressed() {
+        return last;
+    }
+
     /** Forgets every key: the world starts over with none held. */
     void clear() {
         pressed.clear();
+        last = null;
     }
 }
